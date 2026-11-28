@@ -7,6 +7,7 @@
 import { formatMoney } from '../utils/money.js';
 import { exportarFactura, cancelarFactura } from '../api/facturas.js';
 import { ApiError } from '../api/client.js';
+import { session } from '../auth/session.js';
 import { facturaStore } from '../state/factura-store.js';
 import { AlertManager } from './alerts.js';
 
@@ -192,9 +193,14 @@ export class EmittedInvoiceController {
     this.renderConceptos(Array.isArray(data.conceptos) ? data.conceptos : []);
   }
 
+  getInvoiceUuid() {
+    return String(this.currentInvoiceData?.id || this.currentInvoiceData?.uuid || '').trim();
+  }
+
   updateEstadoUI(estado) {
     const normalized = String(estado || '').toUpperCase();
     const isCancelled = normalized === 'CANCELADA';
+    const canCancelRole = session.getRole() === 'ADMIN_ACADEMICO';
 
     if (this.estadoBadgeEl) {
       this.estadoBadgeEl.textContent = normalized || '—';
@@ -205,7 +211,8 @@ export class EmittedInvoiceController {
         : 'Factura Timbrada con Éxito';
     }
     if (this.cancelarFacturaBtn) {
-      this.cancelarFacturaBtn.disabled = isCancelled || normalized !== 'TIMBRADA';
+      this.cancelarFacturaBtn.classList.toggle('is-hidden', !canCancelRole);
+      this.cancelarFacturaBtn.disabled = !canCancelRole || isCancelled || normalized !== 'TIMBRADA';
     }
     if (this.stampMetaEl && this.currentInvoiceData) {
       this.stampMetaEl.textContent = `${this.formatDateTime(this.currentInvoiceData.fechaTimbrado)} | Estado: ${normalized}`;
@@ -280,7 +287,8 @@ export class EmittedInvoiceController {
   }
 
   async handleExport(formato) {
-    if (!this.currentInvoiceData?.id) return;
+    const invoiceUuid = this.getInvoiceUuid();
+    if (!invoiceUuid) return;
 
     const btn = formato === 'pdf' ? this.downloadPdfBtn : this.downloadXmlBtn;
     const labelSpan = btn?.querySelector('span');
@@ -291,7 +299,7 @@ export class EmittedInvoiceController {
     if (labelSpan) labelSpan.textContent = `Generando ${formato.toUpperCase()}...`;
 
     try {
-      const response = await exportarFactura(this.currentInvoiceData.id, formato);
+      const response = await exportarFactura(invoiceUuid, formato);
       if (!response?.url) {
         throw new ApiError('El servidor no devolvió una URL de descarga válida.', 500);
       }
@@ -308,7 +316,8 @@ export class EmittedInvoiceController {
   }
 
   openCancelModal() {
-    if (!this.currentInvoiceData?.id) return;
+    if (session.getRole() !== 'ADMIN_ACADEMICO') return;
+    if (!this.getInvoiceUuid()) return;
     if (String(this.currentInvoiceData.estado).toUpperCase() === 'CANCELADA') return;
 
     this.modalAlertManager?.clear();
@@ -360,7 +369,8 @@ export class EmittedInvoiceController {
   }
 
   async handleConfirmCancel() {
-    if (this.isCancelling || !this.currentInvoiceData?.id) return;
+    const invoiceUuid = this.getInvoiceUuid();
+    if (this.isCancelling || !invoiceUuid || session.getRole() !== 'ADMIN_ACADEMICO') return;
 
     this.modalAlertManager?.clear();
     if (!this.validateMotivo()) {
@@ -377,13 +387,13 @@ export class EmittedInvoiceController {
     if (confirmSpan) confirmSpan.textContent = 'Cancelando...';
 
     try {
-      const result = await cancelarFactura(this.currentInvoiceData.id, motivo);
+      const result = await cancelarFactura(invoiceUuid, motivo);
       const nextEstado = result?.estado || 'CANCELADA';
       this.currentInvoiceData.estado = nextEstado;
       this.updateEstadoUI(nextEstado);
       this.closeCancelModal();
       this.alertManager?.showSuccess(
-        `Factura ${this.folioEl?.textContent || this.currentInvoiceData.id} cancelada correctamente.`
+        `Factura ${this.folioEl?.textContent || invoiceUuid} cancelada correctamente.`
       );
     } catch (err) {
       const msg =

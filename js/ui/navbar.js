@@ -1,14 +1,33 @@
 /**
- * Controlador de Navegación y Enrutador Modular
- * Separa estrictamente rutas públicas (#login, #forgot) y privadas (#factura-nueva, #catalogo).
- * Toda ruta privada o desconocida sin token JWT válido oculta la barra superior y redirige a #login.
+ * Controlador de Navegación, Enrutador Modular y RBAC
+ * Separa estrictamente rutas públicas (#login, #forgot) y privadas (#factura-nueva, #catalogo, #auditoria).
+ * Aplica permisos según user.role (ADMIN_ACADEMICO, FACTURADOR, AUDITOR).
  */
 
 import { session } from '../auth/session.js';
 import { viewLoader } from './view-loader.js';
 
 export const PUBLIC_ROUTES = Object.freeze(['login', 'forgot']);
-export const PRIVATE_ROUTES = Object.freeze(['factura-nueva', 'catalogo']);
+export const PRIVATE_ROUTES = Object.freeze(['factura-nueva', 'catalogo', 'auditoria']);
+
+export function canAccessRoute(route, role) {
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (route === 'catalogo') {
+    return true;
+  }
+  if (route === 'factura-nueva') {
+    return normalizedRole !== 'AUDITOR';
+  }
+  if (route === 'auditoria') {
+    return normalizedRole === 'ADMIN_ACADEMICO' || normalizedRole === 'AUDITOR';
+  }
+  return false;
+}
+
+export function getDefaultRouteForRole(role) {
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  return normalizedRole === 'AUDITOR' ? 'catalogo' : 'factura-nueva';
+}
 
 export class NavbarController {
   constructor(viewCallbacks = {}) {
@@ -16,7 +35,6 @@ export class NavbarController {
     this.publicRoutes = viewCallbacks.publicRoutes || PUBLIC_ROUTES;
     this.privateRoutes = viewCallbacks.privateRoutes || PRIVATE_ROUTES;
 
-    // Contenedores estructurales
     this.mainHeader = document.getElementById('appHeader');
     this.mainContent = document.getElementById('mainContent');
     this.viewContainer = document.getElementById('viewContainer');
@@ -50,25 +68,27 @@ export class NavbarController {
     this.navLinks = document.querySelectorAll('.nav-module-btn');
     this.logoutBtn = document.getElementById('navbarLogoutBtn');
     this.userBadge = document.getElementById('navbarUserEmail');
+    this.userRoleBadge = document.getElementById('navbarUserRole');
     this.modalUserEmail = document.getElementById('modalUserEmail');
+    this.modalUserRole = document.getElementById('modalUserRole');
     this.logoutModal = document.getElementById('logoutModal');
     this.cancelLogoutBtn = document.getElementById('cancelLogoutBtn');
     this.confirmLogoutBtn = document.getElementById('confirmLogoutBtn');
+    this.brandLink = document.querySelector('.header-brand');
 
     this.bindNavbarEvents();
     this.navbarMounted = true;
   }
 
-  /**
-   * Inicializa el enrutador asegurando que el cascarón privado permanezca oculto sin sesión
-   */
   async init() {
     this.hidePrivateShell();
     this.bindGlobalRouterEvents();
 
     const requested = this.normalizeRoute(window.location.hash);
     if (!requested) {
-      const initialView = session.isAuthenticated() ? 'factura-nueva' : 'login';
+      const initialView = session.isAuthenticated()
+        ? getDefaultRouteForRole(session.getRole())
+        : 'login';
       await this.switchView(initialView, true);
       return;
     }
@@ -79,7 +99,9 @@ export class NavbarController {
   bindGlobalRouterEvents() {
     window.addEventListener('hashchange', async () => {
       const requested = this.normalizeRoute(window.location.hash);
-      const targetView = requested || (session.isAuthenticated() ? 'factura-nueva' : 'login');
+      const targetView =
+        requested ||
+        (session.isAuthenticated() ? getDefaultRouteForRole(session.getRole()) : 'login');
       if (targetView !== this.currentView) {
         await this.switchView(targetView, false);
       }
@@ -87,6 +109,14 @@ export class NavbarController {
   }
 
   bindNavbarEvents() {
+    this.brandLink?.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const target = getDefaultRouteForRole(session.getRole());
+      if (target !== this.currentView) {
+        await this.switchView(target, true);
+      }
+    });
+
     this.navLinks?.forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         const targetView = e.currentTarget.getAttribute('data-view');
@@ -142,13 +172,20 @@ export class NavbarController {
   updateUserBadge() {
     const user = session.getUser();
     const email = (user?.email || '').trim();
+    const role = session.getRole();
     const initial = email ? email.charAt(0).toUpperCase() : '';
 
     if (this.userBadge) {
       this.userBadge.textContent = email;
     }
+    if (this.userRoleBadge) {
+      this.userRoleBadge.textContent = role;
+    }
     if (this.modalUserEmail) {
       this.modalUserEmail.textContent = email;
+    }
+    if (this.modalUserRole) {
+      this.modalUserRole.textContent = role;
     }
 
     const navbarAvatar =
@@ -161,32 +198,47 @@ export class NavbarController {
       document.querySelector('.user-avatar-tag') ||
       document.querySelector('.logout-account-avatar');
     if (modalAvatar) modalAvatar.textContent = initial;
+
+    this.applyRoleVisibility(role);
   }
 
-  /**
-   * Resuelve y monta la vista respetando la separación de rutas públicas y privadas
-   * @param {string} viewId
-   * @param {boolean} [updateHash=true]
-   */
+  applyRoleVisibility(role) {
+    if (!this.navLinks) return;
+
+    this.navLinks.forEach((btn) => {
+      const view = btn.getAttribute('data-view');
+      const allowed = canAccessRoute(view, role);
+      btn.classList.toggle('is-hidden', !allowed);
+      btn.disabled = !allowed;
+    });
+
+    if (this.brandLink) {
+      this.brandLink.setAttribute('href', `#${getDefaultRouteForRole(role)}`);
+    }
+  }
+
   async switchView(viewId, updateHash = true) {
     const seq = ++this.navSeq;
     const requested = this.normalizeRoute(viewId);
     const isPublic = this.publicRoutes.includes(requested);
     const authenticated = session.isAuthenticated();
+    const role = session.getRole();
 
     let activeView;
 
     if (isPublic) {
       activeView = requested;
     } else if (!authenticated) {
-      // Cualquier ruta privada o desconocida sin token válido fuerza redirección a #login
       this.hidePrivateShell();
       activeView = 'login';
     } else {
       const normalizedPrivate = requested === 'factura-emitida' ? 'factura-nueva' : requested;
-      activeView = this.privateRoutes.includes(normalizedPrivate)
-        ? normalizedPrivate
-        : 'factura-nueva';
+      const fallbackView = getDefaultRouteForRole(role);
+      if (this.privateRoutes.includes(normalizedPrivate) && canAccessRoute(normalizedPrivate, role)) {
+        activeView = normalizedPrivate;
+      } else {
+        activeView = fallbackView;
+      }
     }
 
     this.currentView = activeView;

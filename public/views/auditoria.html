@@ -1,0 +1,86 @@
+<section id="viewAuditoria" class="view-panel" aria-labelledby="headingAuditoria">
+  <div class="emitted-title-bar">
+    <div>
+      <h1 class="page-title" id="headingAuditoria">Auditoría y Cierres Fiscales</h1>
+      <p class="cfdi-doc-subtitle">Consulta de bitácora de trazabilidad y generación de cierres fiscales del periodo.</p>
+    </div>
+    <div class="badge-status">
+      <span class="badge-status-dot" aria-hidden="true"></span>
+      <span id="auditoriaRoleBadge">—</span>
+    </div>
+  </div>
+
+  <div id="auditoriaAlert" class="alert-container" role="alert" aria-live="assertive"></div>
+
+  <!-- Panel exclusivo ADMIN_ACADEMICO: Generación de Cierre Fiscal -->
+  <section id="cierreFiscalPanel" class="card-panel is-hidden" style="margin-bottom: var(--space-6);" aria-labelledby="headingCierreFiscal">
+    <div class="section-header">
+      <h2 class="section-title" id="headingCierreFiscal">Cierre Fiscal</h2>
+      <span class="section-badge">ADMIN_ACADEMICO</span>
+    </div>
+
+    <form id="cierreFiscalForm" novalidate>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="cierreFechaInicio" class="form-label">Fecha de inicio <span class="required-indicator" aria-hidden="true">*</span></label>
+          <input type="date" id="cierreFechaInicio" name="fechaInicio" class="form-input" required />
+        </div>
+
+        <div class="form-group">
+          <label for="cierreFechaFin" class="form-label">Fecha de fin <span class="required-indicator" aria-hidden="true">*</span></label>
+          <input type="date" id="cierreFechaFin" name="fechaFin" class="form-input" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="cierreObservaciones" class="form-label">Observaciones</label>
+        <input
+          type="text"
+          id="cierreObservaciones"
+          name="observaciones"
+          class="form-input"
+          maxlength="300"
+          placeholder="Nota opcional del cierre fiscal"
+        />
+      </div>
+
+      <button type="submit" id="generarCierreBtn" class="btn-emitir" style="max-width: 280px;" aria-busy="false">
+        <span>Generar cierre fiscal</span>
+      </button>
+    </form>
+
+    <div id="cierreResultBox" class="emitted-totals-box is-hidden" style="margin-top: var(--space-5); align-items: stretch;"></div>
+  </section>
+
+  <!-- Panel común (AUDITOR y ADMIN_ACADEMICO): Bitácora de Auditoría -->
+  <section class="card-panel" aria-labelledby="headingBitacora">
+    <div class="section-header">
+      <h2 class="section-title" id="headingBitacora">Bitácora de Auditoría</h2>
+      <button type="button" id="refreshBitacoraBtn" class="btn-page">Actualizar</button>
+    </div>
+
+    <div class="products-table-container" style="margin-top: 0;">
+      <table class="catalog-table" aria-label="Registros de bitácora de auditoría">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Acción</th>
+            <th>Usuario</th>
+            <th>Factura</th>
+            <th>Descripción</th>
+            <th>IP Origen</th>
+          </tr>
+        </thead>
+        <tbody id="bitacoraTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="catalog-pagination">
+      <span id="bitacoraPaginationInfo">Cargando bitácora...</span>
+      <div class="catalog-pagination-actions">
+        <button type="button" id="bitacoraPrevBtn" class="btn-page" disabled aria-label="Página anterior">Anterior</button>
+        <button type="button" id="bitacoraNextBtn" class="btn-page" disabled aria-label="Página siguiente">Siguiente</button>
+      </div>
+    </div>
+  </section>
+</section>

@@ -36,14 +36,24 @@
         </svg>
         <span>Catálogo</span>
       </button>
+
+      <!-- Módulo 3: Auditoría y Cierres (AUDITOR / ADMIN_ACADEMICO) -->
+      <button type="button" class="nav-module-btn is-hidden" data-view="auditoria" aria-current="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <line x1="9" y1="12" x2="15" y2="12"></line>
+        </svg>
+        <span>Auditoría</span>
+      </button>
     </nav>
   </div>
 
-  <!-- Derecha: Estado de usuario y botón de cierre de sesión desplazado a la derecha -->
+  <!-- Derecha: Estado de usuario, rol y botón de cierre de sesión -->
   <div class="header-actions">
     <div class="user-info-pill" aria-label="Usuario autenticado">
       <span class="user-avatar" aria-hidden="true"></span>
       <span class="user-email-text" id="navbarUserEmail"></span>
+      <span class="user-role-badge font-mono" id="navbarUserRole"></span>
     </div>
 
     <button
@@ -88,6 +98,7 @@
       <div class="logout-user-tag">
         <span class="user-avatar-tag" aria-hidden="true"></span>
         <span class="user-email-tag" id="modalUserEmail"></span>
+        <span class="user-role-badge user-role-badge-dark font-mono" id="modalUserRole"></span>
       </div>
     </div>
 

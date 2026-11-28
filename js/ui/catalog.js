@@ -137,7 +137,7 @@ export class CatalogController {
 
       if (this.services.length > 0) {
         const stillVisible = this.services.find(
-          (s) => (s.id || s.sku) === this.selectedServiceId
+          (s) => String(s.id || s.sku) === this.selectedServiceId
         );
         const initialItem = stillVisible || this.services[0];
         this.selectService(initialItem);
@@ -196,19 +196,19 @@ export class CatalogController {
     }
 
     items.forEach((item) => {
-      const serviceId = item.id || item.sku || '';
-      const isSelected = this.selectedServiceId === serviceId;
+      const serviceUuid = String(item.id || item.sku || '').trim();
+      const isSelected = this.selectedServiceId === serviceUuid;
 
       const tr = document.createElement('tr');
       tr.className = `catalog-row ${isSelected ? 'is-selected' : ''}`;
-      tr.setAttribute('data-service-id', serviceId);
+      tr.setAttribute('data-service-id', serviceUuid);
       tr.setAttribute('tabindex', '0');
       tr.setAttribute('role', 'button');
       tr.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
       const tdSku = document.createElement('td');
       tdSku.className = 'font-mono font-semibold';
-      tdSku.textContent = item.sku || serviceId || '—';
+      tdSku.textContent = item.sku || serviceUuid || '—';
 
       const tdNombre = document.createElement('td');
       tdNombre.className = 'font-semibold';
@@ -219,8 +219,8 @@ export class CatalogController {
 
       const tdPrecio = document.createElement('td');
       tdPrecio.className = 'font-mono';
-      const precio = item.precioUnitario ?? item.precio_unitario ?? item.precioBase ?? 0;
-      tdPrecio.textContent = formatMoney(precio);
+      const precio = parseFloat(item.precioUnitario ?? item.precio_unitario ?? item.precioBase ?? 0);
+      tdPrecio.textContent = formatMoney(Number.isFinite(precio) ? precio : 0);
 
       tr.appendChild(tdSku);
       tr.appendChild(tdNombre);
@@ -247,27 +247,27 @@ export class CatalogController {
 
   selectService(item) {
     if (!item) return;
-    const serviceId = item.id || item.sku;
-    if (!serviceId) return;
+    const serviceUuid = String(item.id || item.sku || '').trim();
+    if (!serviceUuid) return;
 
-    this.selectedServiceId = serviceId;
+    this.selectedServiceId = serviceUuid;
 
     if (this.tableBody) {
       this.tableBody.querySelectorAll('.catalog-row').forEach((row) => {
-        const isCurrent = row.getAttribute('data-service-id') === serviceId;
+        const isCurrent = row.getAttribute('data-service-id') === serviceUuid;
         row.classList.toggle('is-selected', isCurrent);
         row.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
       });
     }
 
-    this.loadServiceDetail(serviceId, item);
+    this.loadServiceDetail(serviceUuid, item);
   }
 
-  async loadServiceDetail(serviceId, summaryItem = null) {
+  async loadServiceDetail(serviceUuid, summaryItem = null) {
     const requestId = ++this.detailRequestSeq;
 
     if (this.detailTitle && summaryItem) {
-      this.detailTitle.textContent = summaryItem.nombre || serviceId;
+      this.detailTitle.textContent = summaryItem.nombre || summaryItem.sku || serviceUuid;
     }
     if (this.detailSkusContainer && summaryItem) {
       this.renderSkuPills(summaryItem);
@@ -280,7 +280,7 @@ export class CatalogController {
     }
 
     try {
-      const detail = await getServicioById(serviceId);
+      const detail = await getServicioById(serviceUuid);
       if (requestId !== this.detailRequestSeq) return;
 
       this.renderDetail(detail);

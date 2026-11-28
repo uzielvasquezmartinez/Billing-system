@@ -1,6 +1,6 @@
 /**
  * Utilidades de Formato y Aritmética de Moneda
- * Formato estándar mexicano (MXN) mediante Intl.NumberFormat.
+ * Formato estándar mexicano (MXN) mediante Intl.NumberFormat con soporte exacto de centavos.
  */
 
 const mxnFormatter = new Intl.NumberFormat('es-MX', {
@@ -17,17 +17,21 @@ const mxnFormatter = new Intl.NumberFormat('es-MX', {
  */
 export function formatMoney(amount) {
   const num = typeof amount === 'number' ? amount : parseFloat(amount);
-  if (isNaN(num)) {
-    return '$0.00';
+  if (!Number.isFinite(num)) {
+    return mxnFormatter.format(0);
   }
   return mxnFormatter.format(num);
 }
 
 /**
- * Redondea un número a 2 decimales para evitar errores de coma flotante
- * @param {number} num
+ * Normaliza un número decimal a 2 decimales exactos sin truncar a entero
+ * @param {number | string} num
  * @returns {number}
  */
-export function roundToTwo(num) {
-  return Math.round((num + Number.EPSILON) * 100) / 100;
+export function toTwoDecimals(num) {
+  const parsed = typeof num === 'number' ? num : parseFloat(num);
+  if (!Number.isFinite(parsed)) {
+    return 0;
+  }
+  return Number(parsed.toFixed(2));
 }
