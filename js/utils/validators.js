@@ -9,8 +9,8 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 // Expresión regular SAT para RFC (12 caracteres Moral, 13 caracteres Física)
 const RFC_SAT_REGEX = /^[A-Z&Ñ]{3,4}\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[A-Z0-9]{3}$/;
 
-// SKU / id_service: alfanumérico, guiones y guion bajo, 3 a 30 caracteres
-const SKU_REGEX = /^[A-Z0-9_-]{3,30}$/;
+// SKU / id_service / UUID: alfanumérico, guiones y guion bajo, 3 a 64 caracteres
+const SKU_REGEX = /^[A-Za-z0-9_-]{3,64}$/;
 
 // Código postal mexicano: exactamente 5 dígitos
 const CP_REGEX = /^\d{5}$/;
@@ -117,20 +117,20 @@ export function validateDireccion(direccion) {
 }
 
 /**
- * Valida un código SKU / id_service
- * @param {string} sku
+ * Valida un identificador de servicio (UUID o SKU)
+ * @param {string} servicioId
  * @returns {{ isValid: boolean, message?: string }}
  */
-export function validateSKU(sku) {
-  if (!sku || typeof sku !== 'string') {
+export function validateSKU(servicioId) {
+  if (!servicioId || typeof servicioId !== 'string') {
     return { isValid: false, message: 'Selecciona un servicio del catálogo.' };
   }
-  const cleanSku = sku.trim().toUpperCase();
-  if (cleanSku.length === 0) {
+  const cleanId = servicioId.trim();
+  if (cleanId.length === 0) {
     return { isValid: false, message: 'Selecciona un servicio del catálogo.' };
   }
-  if (!SKU_REGEX.test(cleanSku)) {
-    return { isValid: false, message: 'El SKU del servicio no tiene un formato válido.' };
+  if (!SKU_REGEX.test(cleanId)) {
+    return { isValid: false, message: 'El identificador del servicio no tiene un formato válido.' };
   }
   return { isValid: true };
 }

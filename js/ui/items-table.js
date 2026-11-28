@@ -1,8 +1,9 @@
 /**
  * Controlador de Lista de Productos Dinámica
  * El usuario agrega renglones buscando y seleccionando el servicio por nombre desde el buscador del catálogo.
- * Al seleccionar un servicio, Servicio, SKU (id_service) y precioUnitario se llenan automáticamente en modo readonly.
- * El usuario únicamente captura la cantidad.
+ * Al seleccionar un servicio, se almacena su UUID (servicioId) para las peticiones al backend,
+ * mientras Servicio, SKU legible (SRV-XXX) y precioUnitario se muestran en modo readonly.
+ * El usuario captura únicamente la cantidad (hasta 2 decimales).
  */
 
 import { facturaStore } from '../state/factura-store.js';
@@ -20,7 +21,7 @@ export class ItemsTableController {
     this.resultsDropdown = document.getElementById('serviceSearchResults');
 
     this.catalogServices = [];
-    this.servicesBySku = new Map();
+    this.servicesById = new Map();
     this.servicesLoaded = false;
     this.servicesLoadError = null;
     this.filterQuery = '';
@@ -93,20 +94,23 @@ export class ItemsTableController {
         : response?.items || response?.servicios || response?.data || response?.results || [];
 
       this.catalogServices = items.map((s) => {
+        const id = String(s.id || s.servicioId || s.sku || '').trim();
         const sku = String(s.sku || s.id || '').trim().toUpperCase();
+        const rawPrecio = parseFloat(s.precioUnitario ?? s.precio_unitario ?? 0);
         return {
-          id: sku,
+          id,
+          servicioId: id,
           sku,
           nombre: String(s.nombre || s.servicio || sku),
-          precioUnitario: Number(s.precioUnitario ?? s.precio_unitario ?? 0) || 0,
+          precioUnitario: Number.isFinite(rawPrecio) ? rawPrecio : 0,
           descripcion: String(s.descripcion || '')
         };
       });
 
-      this.servicesBySku = new Map();
+      this.servicesById = new Map();
       this.catalogServices.forEach((s) => {
-        if (s.sku) {
-          this.servicesBySku.set(s.sku, s);
+        if (s.id) {
+          this.servicesById.set(s.id, s);
         }
       });
 
@@ -224,11 +228,11 @@ export class ItemsTableController {
   renderRows(productos) {
     if (!this.tableBody) return;
 
-    const skuCounts = new Map();
+    const serviceCounts = new Map();
     productos.forEach((p) => {
-      const clean = (p.sku || '').trim().toUpperCase();
-      if (clean) {
-        skuCounts.set(clean, (skuCounts.get(clean) || 0) + 1);
+      const key = String(p.servicioId || p.sku || '').trim();
+      if (key) {
+        serviceCounts.set(key, (serviceCounts.get(key) || 0) + 1);
       }
     });
 
@@ -256,7 +260,7 @@ export class ItemsTableController {
 
       serviceCol.appendChild(serviceInput);
 
-      // Columna 2: SKU interno vinculado al servicio (strictly readonly, no editable manualmente)
+      // Columna 2: SKU legible vinculado al servicio (strictly readonly, no editable manualmente)
       const skuCol = document.createElement('div');
       skuCol.className = 'col-sku';
 
@@ -276,29 +280,30 @@ export class ItemsTableController {
 
       skuCol.appendChild(skuInput);
 
+      const serviceKey = String(item.servicioId || item.sku || '').trim();
       if (item.skuError) {
         const errorMsg = document.createElement('span');
         errorMsg.className = 'sku-error-msg';
         errorMsg.textContent = item.skuError;
         skuCol.appendChild(errorMsg);
-      } else if (item.sku && (skuCounts.get(item.sku.trim().toUpperCase()) || 0) > 1) {
+      } else if (serviceKey && (serviceCounts.get(serviceKey) || 0) > 1) {
         const warnMsg = document.createElement('span');
         warnMsg.className = 'sku-warn-msg';
         warnMsg.textContent = 'Advertencia: servicio repetido en la lista.';
         skuCol.appendChild(warnMsg);
       }
 
-      // Columna 3: Cantidad (único campo editable por el usuario, entero 1..9999)
+      // Columna 3: Cantidad (único campo editable por el usuario, decimal 0.01..9999.99)
       const qtyCol = document.createElement('div');
       qtyCol.className = 'col-qty';
 
       const qtyInput = document.createElement('input');
       qtyInput.type = 'number';
-      qtyInput.min = '1';
-      qtyInput.max = '9999';
-      qtyInput.step = '1';
-      qtyInput.className = 'form-input input-qty';
-      qtyInput.value = item.cantidad;
+      qtyInput.min = '0.01';
+      qtyInput.max = '9999.99';
+      qtyInput.step = '0.01';
+      qtyInput.className = 'form-input input-qty font-mono';
+      qtyInput.value = Number(item.cantidad ?? 1);
       qtyInput.setAttribute('aria-label', `Cantidad renglón ${index + 1}`);
 
       qtyInput.addEventListener('change', (e) => {
@@ -307,7 +312,7 @@ export class ItemsTableController {
 
       qtyCol.appendChild(qtyInput);
 
-      // Columna 4: Precio unitario (readonly, llenado desde DynamoDB)
+      // Columna 4: Precio unitario (readonly, exacto con centavos)
       const priceCol = document.createElement('div');
       priceCol.className = 'col-price';
 
@@ -367,7 +372,7 @@ export class ItemsTableController {
   }
 
   /**
-   * Validación local de la lista de productos
+   * Validación local de la lista de productos (UUID/servicioId + cantidad decimal >= 0.01)
    * @returns {boolean}
    */
   validateAll() {
@@ -377,9 +382,11 @@ export class ItemsTableController {
     }
 
     return state.productos.every((item) => {
-      const skuRes = validateSKU(item.sku);
-      const validQty = Number.isInteger(item.cantidad) && item.cantidad >= 1 && item.cantidad <= 9999;
-      return skuRes.isValid && validQty;
+      const idToValidate = item.servicioId || item.sku;
+      const idRes = validateSKU(idToValidate);
+      const qty = Number(item.cantidad);
+      const validQty = Number.isFinite(qty) && qty >= 0.01 && qty <= 9999.99;
+      return idRes.isValid && validQty;
     });
   }
 }

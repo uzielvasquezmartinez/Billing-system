@@ -130,6 +130,15 @@ class SessionManager {
   }
 
   /**
+   * Obtiene el rol normalizado del usuario autenticado
+   * @returns {'ADMIN_ACADEMICO' | 'FACTURADOR' | 'AUDITOR' | ''}
+   */
+  getRole() {
+    const user = this.getUser();
+    return String(user?.role || '').trim().toUpperCase();
+  }
+
+  /**
    * Limpia el almacenamiento de sesión de forma segura
    * @param {boolean} [redirect=false]
    */

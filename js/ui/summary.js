@@ -95,7 +95,7 @@ export class SummaryController {
 
   buildProductosPayload(productos) {
     return (productos || []).map((p) => ({
-      sku: String(p.sku || '').trim().toUpperCase(),
+      servicioId: String(p.servicioId || p.sku || '').trim(),
       cantidad: Number(p.cantidad)
     }));
   }
@@ -179,7 +179,8 @@ export class SummaryController {
 
     try {
       const creada = await crearFactura(nuevaFacturaPayload);
-      const facturaEmitida = await emitirFactura(creada.id);
+      const invoiceUuid = creada?.id || creada?.uuid;
+      const facturaEmitida = await emitirFactura(invoiceUuid);
 
       if (typeof this.onInvoiceEmitted === 'function') {
         this.onInvoiceEmitted(facturaEmitida, facturaStore.getState());

@@ -1,10 +1,11 @@
 /**
  * Estado Único del Formulario de Facturación
  * Patrón Store reactivo con notificación a suscriptores.
- * El precioUnitario proviene del servicio seleccionado (readonly) y los totales oficiales los calcula el servidor.
+ * Almacena el UUID del servicio (servicioId) para el backend y el SKU legible (sku) para UI.
+ * Soporta cantidades con hasta 2 decimales y centavos exactos.
  */
 
-import { roundToTwo } from '../utils/money.js';
+import { toTwoDecimals } from '../utils/money.js';
 
 function createEmptyRow(index = 1) {
   return {
@@ -26,7 +27,7 @@ class FacturaStore {
   }
 
   /**
-   * Restablece el estado con valores iniciales limpios (sin datos mock ni servicioId cruzado)
+   * Restablece el estado con valores iniciales limpios
    */
   reset() {
     const today = new Date().toISOString().split('T')[0];
@@ -133,23 +134,22 @@ class FacturaStore {
     if (!service) return;
 
     const firstRow = this.state.productos[0];
-    if (this.state.productos.length === 1 && firstRow && !firstRow.sku) {
+    if (this.state.productos.length === 1 && firstRow && !firstRow.servicioId && !firstRow.sku) {
       this.setProductService(firstRow.id, service);
       return;
     }
 
     const row = createEmptyRow(this.state.productos.length + 1);
-    const idService = String(service.sku || service.id || '').trim().toUpperCase();
-    const precio = Math.max(
-      0,
-      parseFloat(service.precioUnitario ?? service.precio_unitario ?? 0) || 0
-    );
+    const servicioId = String(service.id || service.servicioId || service.sku || '').trim();
+    const sku = String(service.sku || service.id || '').trim().toUpperCase();
+    const rawPrecio = parseFloat(service.precioUnitario ?? service.precio_unitario ?? 0);
+    const precio = Number.isFinite(rawPrecio) && rawPrecio >= 0 ? toTwoDecimals(rawPrecio) : 0;
 
-    row.sku = idService;
-    row.servicioId = idService;
+    row.servicioId = servicioId || null;
+    row.sku = sku;
     row.nombreServicio = service.nombre || '';
     row.precioUnitario = precio;
-    row.importe = roundToTwo(row.cantidad * precio);
+    row.importe = toTwoDecimals(row.cantidad * precio);
 
     this.state.productos.push(row);
     this.recalculateLocalSubtotal();
@@ -189,16 +189,16 @@ class FacturaStore {
       item.importe = 0;
       item.skuError = null;
     } else {
-      const idService = String(service.sku || service.id || '').trim().toUpperCase();
-      const precio = Math.max(
-        0,
-        parseFloat(service.precioUnitario ?? service.precio_unitario ?? 0) || 0
-      );
-      item.sku = idService;
-      item.servicioId = idService;
+      const servicioId = String(service.id || service.servicioId || service.sku || '').trim();
+      const sku = String(service.sku || service.id || '').trim().toUpperCase();
+      const rawPrecio = parseFloat(service.precioUnitario ?? service.precio_unitario ?? 0);
+      const precio = Number.isFinite(rawPrecio) && rawPrecio >= 0 ? toTwoDecimals(rawPrecio) : 0;
+
+      item.servicioId = servicioId || null;
+      item.sku = sku;
       item.nombreServicio = service.nombre || '';
       item.precioUnitario = precio;
-      item.importe = roundToTwo(item.cantidad * precio);
+      item.importe = toTwoDecimals(item.cantidad * precio);
       item.skuError = null;
     }
 
@@ -208,18 +208,19 @@ class FacturaStore {
   }
 
   /**
-   * Actualiza la cantidad (u otro campo permitido) de un renglón de producto
+   * Actualiza la cantidad (hasta 2 decimales, mínimo 0.01) de un renglón de producto
    */
   updateProduct(rowId, field, value) {
     const item = this.state.productos.find((p) => p.id === rowId);
     if (!item) return;
 
     if (field === 'cantidad') {
-      const parsed = parseInt(value, 10);
-      item.cantidad = Math.min(9999, Math.max(1, Number.isNaN(parsed) ? 1 : parsed));
+      const parsed = parseFloat(String(value).replace(',', '.'));
+      const clamped = Number.isFinite(parsed) ? Math.min(9999.99, Math.max(0.01, parsed)) : 1;
+      item.cantidad = toTwoDecimals(clamped);
     }
 
-    item.importe = roundToTwo(item.cantidad * item.precioUnitario);
+    item.importe = toTwoDecimals(item.cantidad * item.precioUnitario);
 
     this.recalculateLocalSubtotal();
     this.invalidateServerCalculation();
@@ -230,8 +231,8 @@ class FacturaStore {
    * Recalcula el subtotal local a partir de la suma de los importes
    */
   recalculateLocalSubtotal() {
-    const total = this.state.productos.reduce((sum, item) => sum + item.importe, 0);
-    this.state.subtotalLocal = roundToTwo(total);
+    const total = this.state.productos.reduce((sum, item) => sum + Number(item.importe || 0), 0);
+    this.state.subtotalLocal = toTwoDecimals(total);
   }
 
   /**
@@ -255,10 +256,18 @@ class FacturaStore {
         const idx = Number(validItem.renglon) - 1;
         const row = this.state.productos[idx];
         if (row && validItem.precioUnitario !== undefined) {
-          row.precioUnitario = Math.max(0, parseFloat(validItem.precioUnitario) || 0);
-          row.importe = roundToTwo(validItem.importe ?? row.cantidad * row.precioUnitario);
+          const parsedPrecio = parseFloat(validItem.precioUnitario);
+          row.precioUnitario = Number.isFinite(parsedPrecio) && parsedPrecio >= 0 ? parsedPrecio : 0;
+          const parsedImporte =
+            validItem.importe !== undefined
+              ? parseFloat(validItem.importe)
+              : row.cantidad * row.precioUnitario;
+          row.importe = Number.isFinite(parsedImporte) ? toTwoDecimals(parsedImporte) : 0;
           if (validItem.nombre) {
             row.nombreServicio = validItem.nombre;
+          }
+          if (validItem.sku) {
+            row.sku = String(validItem.sku).trim().toUpperCase();
           }
           row.skuError = null;
         }
@@ -267,16 +276,16 @@ class FacturaStore {
     }
 
     this.state.serverCalc = {
-      subtotal: roundToTwo(subtotal),
-      impuestos: roundToTwo(impuestos),
-      total: roundToTwo(total)
+      subtotal: toTwoDecimals(subtotal),
+      impuestos: toTwoDecimals(impuestos),
+      total: toTwoDecimals(total)
     };
     this.state.isValidated = true;
     this.notify();
   }
 
   /**
-   * Registra errores de SKU devueltos por el backend (HTTP 422, renglon base 1)
+   * Registra errores de validación devueltos por el backend (HTTP 422, renglon base 1)
    */
   setSkuErrors(errores) {
     this.state.isValidated = false;
@@ -288,8 +297,16 @@ class FacturaStore {
 
     this.state.skuErrorsList.forEach((err) => {
       const index = Number(err.renglon) - 1;
-      if (this.state.productos[index]) {
-        this.state.productos[index].skuError = err.mensaje || 'SKU sin servicio válido.';
+      let target = this.state.productos[index];
+      if (!target && (err.servicioId || err.sku)) {
+        target = this.state.productos.find(
+          (p) =>
+            (err.servicioId && p.servicioId === err.servicioId) ||
+            (err.sku && p.sku === String(err.sku).trim().toUpperCase())
+        );
+      }
+      if (target) {
+        target.skuError = err.mensaje || 'Servicio no válido en el catálogo.';
       }
     });
 
@@ -297,7 +314,7 @@ class FacturaStore {
   }
 
   /**
-   * Limpia los errores de SKU
+   * Limpia los errores de SKU / servicio
    */
   clearSkuErrors() {
     this.state.skuErrorsList = [];

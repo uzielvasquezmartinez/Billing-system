@@ -1,15 +1,22 @@
 /**
  * Punto de Entrada Principal (ES Module)
- * Define explícitamente rutas públicas (#login, #forgot) y privadas (#factura-nueva, #catalogo),
- * conectando el enrutador con las vistas modulares y sus controladores.
+ * Define explícitamente rutas públicas (#login, #forgot) y privadas (#factura-nueva, #catalogo, #auditoria),
+ * aplicando control de acceso basado en roles (RBAC).
  */
 
-import { NavbarController, PUBLIC_ROUTES, PRIVATE_ROUTES } from './ui/navbar.js';
+import {
+  NavbarController,
+  PUBLIC_ROUTES,
+  PRIVATE_ROUTES,
+  canAccessRoute,
+  getDefaultRouteForRole
+} from './ui/navbar.js';
 import { InvoiceFormController } from './ui/form.js';
 import { ItemsTableController } from './ui/items-table.js';
 import { SummaryController } from './ui/summary.js';
 import { EmittedInvoiceController } from './ui/emitted.js';
 import { CatalogController } from './ui/catalog.js';
+import { AuditoriaController } from './ui/auditoria.js';
 import { LoginFormController } from './ui/login-form.js';
 import { ForgotPasswordController } from './ui/forgot-form.js';
 import { AlertManager } from './ui/alerts.js';
@@ -26,7 +33,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Vista pública: #login
     onLoginMount: () => {
       const loginFormController = new LoginFormController(() => {
-        navbarController.switchView('factura-nueva', true);
+        const nextRoute = getDefaultRouteForRole(session.getRole());
+        navbarController.switchView(nextRoute, true);
       });
       loginFormController.init();
     },
@@ -39,10 +47,16 @@ document.addEventListener('DOMContentLoaded', () => {
       forgotController.init();
     },
 
-    // Vistas privadas: #factura-nueva | #catalogo
+    // Vistas privadas: #factura-nueva | #catalogo | #auditoria
     onModuleMount: (moduleName) => {
       if (!session.isAuthenticated()) {
         navbarController.switchView('login', true);
+        return;
+      }
+
+      const role = session.getRole();
+      if (!canAccessRoute(moduleName, role)) {
+        navbarController.switchView(getDefaultRouteForRole(role), true);
         return;
       }
 
@@ -90,6 +104,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (moduleName === 'catalogo') {
         const catalogController = new CatalogController();
         catalogController.init();
+      }
+
+      if (moduleName === 'auditoria') {
+        const auditoriaController = new AuditoriaController();
+        auditoriaController.init();
       }
     }
   });
