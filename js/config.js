@@ -7,7 +7,7 @@
 const rawApiBaseUrl = import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:5001';
 
 export const CONFIG = Object.freeze({
-  // URL base de la API REST (inyectada desde .env.development / .env.production)
+  // URL base de la API REST (inyectada desde el archivo local .env)
   API_BASE_URL: rawApiBaseUrl.replace(/\/+$/, ''),
 
   // Configuración de Amazon Cognito (referencia pública sin secretos)
