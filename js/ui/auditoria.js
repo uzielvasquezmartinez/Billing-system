@@ -6,7 +6,7 @@
 
 import { getBitacora, generarCierreFiscal } from '../api/auditoria.js';
 import { ApiError } from '../api/client.js';
-import { session } from '../auth/session.js';
+import { session, formatRoleLabel } from '../auth/session.js';
 import { formatMoney } from '../utils/money.js';
 import { AlertManager } from './alerts.js';
 
@@ -20,8 +20,8 @@ export class AuditoriaController {
 
     this.cierrePanel = document.getElementById('cierreFiscalPanel');
     this.cierreForm = document.getElementById('cierreFiscalForm');
-    this.fechaInicioInput = document.getElementById('cierreFechaInicio');
-    this.fechaFinInput = document.getElementById('cierreFechaFin');
+    this.mesSelect = document.getElementById('cierreMes');
+    this.anioSelect = document.getElementById('cierreAnio');
     this.observacionesInput = document.getElementById('cierreObservaciones');
     this.generarCierreBtn = document.getElementById('generarCierreBtn');
     this.cierreResultBox = document.getElementById('cierreResultBox');
@@ -47,7 +47,7 @@ export class AuditoriaController {
     if (role !== 'AUDITOR' && role !== 'ADMIN_ACADEMICO') return;
 
     if (this.roleBadgeEl) {
-      this.roleBadgeEl.textContent = role;
+      this.roleBadgeEl.textContent = formatRoleLabel(role);
     }
 
     if (this.cierrePanel) {
@@ -55,12 +55,25 @@ export class AuditoriaController {
       this.cierrePanel.classList.toggle('is-hidden', !canCreateCierre);
 
       if (canCreateCierre) {
-        const today = new Date().toISOString().split('T')[0];
-        if (this.fechaInicioInput && !this.fechaInicioInput.value) {
-          this.fechaInicioInput.value = today;
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+
+        if (this.mesSelect) {
+          this.mesSelect.value = currentMonth;
         }
-        if (this.fechaFinInput && !this.fechaFinInput.value) {
-          this.fechaFinInput.value = today;
+
+        if (this.anioSelect) {
+          const years = [currentYear - 1, currentYear, currentYear + 1];
+          const frag = document.createDocumentFragment();
+          years.forEach((y) => {
+            const opt = document.createElement('option');
+            opt.value = String(y);
+            opt.textContent = String(y);
+            frag.appendChild(opt);
+          });
+          this.anioSelect.replaceChildren(frag);
+          this.anioSelect.value = String(currentYear);
         }
       }
     }
@@ -229,19 +242,21 @@ export class AuditoriaController {
 
     this.alertManager.clear();
 
-    const fechaInicio = (this.fechaInicioInput?.value || '').trim();
-    const fechaFin = (this.fechaFinInput?.value || '').trim();
+    const mes = String(this.mesSelect?.value || '').trim().padStart(2, '0');
+    const anio = String(this.anioSelect?.value || '').trim();
+    const monthNum = Number(mes);
+    const yearNum = Number(anio);
     const observaciones = (this.observacionesInput?.value || '').trim();
 
-    if (!fechaInicio || !fechaFin) {
-      this.alertManager.showError('Selecciona la fecha de inicio y la fecha de fin para el cierre fiscal.');
+    if (!Number.isFinite(monthNum) || monthNum < 1 || monthNum > 12 || !Number.isFinite(yearNum) || yearNum < 2000) {
+      this.alertManager.showError('Selecciona un mes y año válidos para el cierre fiscal.');
       return;
     }
 
-    if (fechaInicio > fechaFin) {
-      this.alertManager.showError('La fecha de inicio no puede ser posterior a la fecha de fin.');
-      return;
-    }
+    const lastDay = new Date(yearNum, monthNum, 0).getDate();
+    const periodo = `${yearNum}-${mes}`;
+    const fechaInicio = `${yearNum}-${mes}-01`;
+    const fechaFin = `${yearNum}-${mes}-${String(lastDay).padStart(2, '0')}`;
 
     const btnSpan = this.generarCierreBtn?.querySelector('span');
     this.isGeneratingCierre = true;
@@ -253,13 +268,14 @@ export class AuditoriaController {
 
     try {
       const payload = {
+        periodo,
         fechaInicio,
         fechaFin,
         ...(observaciones ? { observaciones } : {})
       };
 
       const cierre = await generarCierreFiscal(payload);
-      this.renderCierreResult(cierre);
+      this.renderCierreResult(cierre, { periodo, fechaInicio, fechaFin });
       this.alertManager.showSuccess('Cierre fiscal generado y registrado correctamente.');
       this.loadBitacora(1);
     } catch (err) {
@@ -276,16 +292,55 @@ export class AuditoriaController {
     }
   }
 
-  renderCierreResult(cierre) {
+  cleanDateOnly(value) {
+    if (!value) return '—';
+    return String(value).trim().split('T')[0];
+  }
+
+  renderCierreResult(cierre, fallback = {}) {
     if (!this.cierreResultBox || !cierre || typeof cierre !== 'object') return;
 
+    const data = cierre.cierre || cierre.data || cierre;
+
+    const cierreId =
+      data.idCierre ??
+      data.cierreId ??
+      data.id_cierre ??
+      data.id ??
+      data.uuid ??
+      data.folio ??
+      '—';
+
+    const periodoVal = data.periodo || fallback.periodo || '—';
+    const rawInicio = data.fechaInicio ?? data.fecha_inicio ?? fallback.fechaInicio;
+    const rawFin = data.fechaFin ?? data.fecha_fin ?? fallback.fechaFin;
+    const rangoVal = `${this.cleanDateOnly(rawInicio)} a ${this.cleanDateOnly(rawFin)}`;
+
+    const facturasVal =
+      data.totalFacturas ??
+      data.cantidadFacturas ??
+      data.total_facturas ??
+      data.cantidad_facturas ??
+      data.facturas ??
+      '—';
+
+    const subtotalVal = data.montoSubtotal ?? data.subtotal ?? data.monto_subtotal;
+    const ivaVal =
+      data.montoImpuestos ??
+      data.iva ??
+      data.impuestos ??
+      data.monto_impuestos ??
+      data.totalImpuestos ??
+      data.total_impuestos;
+    const totalVal = data.montoTotal ?? data.total ?? data.monto_total;
+
     const rows = [
-      { label: 'ID / Folio de Cierre', value: cierre.id || cierre.uuid || cierre.folio || '—' },
-      { label: 'Periodo', value: `${cierre.fechaInicio || this.fechaInicioInput?.value || '—'} a ${cierre.fechaFin || this.fechaFinInput?.value || '—'}` },
-      { label: 'Facturas incluidas', value: String(cierre.totalFacturas ?? cierre.cantidadFacturas ?? cierre.facturas ?? '—') },
-      { label: 'Subtotal acumulado', value: cierre.subtotal !== undefined ? formatMoney(cierre.subtotal) : '—' },
-      { label: 'IVA acumulado', value: cierre.impuestos !== undefined ? formatMoney(cierre.impuestos) : '—' },
-      { label: 'Total del cierre', value: cierre.total !== undefined ? formatMoney(cierre.total) : '—' }
+      { label: 'ID / Folio de Cierre', value: String(cierreId) },
+      { label: 'Periodo', value: `${periodoVal} (${rangoVal})` },
+      { label: 'Facturas incluidas', value: String(facturasVal) },
+      { label: 'Subtotal acumulado', value: subtotalVal !== undefined && subtotalVal !== null ? formatMoney(subtotalVal) : '—' },
+      { label: 'IVA acumulado', value: ivaVal !== undefined && ivaVal !== null ? formatMoney(ivaVal) : '—' },
+      { label: 'Total del cierre', value: totalVal !== undefined && totalVal !== null ? formatMoney(totalVal) : '—' }
     ];
 
     const fragment = document.createDocumentFragment();

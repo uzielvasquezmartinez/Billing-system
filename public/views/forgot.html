@@ -15,7 +15,7 @@
         <header class="auth-header">
           <h1 class="auth-title" id="forgotTitle">Recuperar contraseña</h1>
           <p class="auth-subtitle" id="forgotSubtitle">
-            Ingresa tu correo institucional para recibir un código de verificación en Amazon Cognito.
+            Ingresa tu correo electrónico registrado para recibir un código de verificación en Amazon Cognito.
           </p>
         </header>
 
@@ -24,14 +24,14 @@
         <!-- Paso 1: Solicitar código de verificación -->
         <form id="forgotStep1Form" class="auth-form" novalidate>
           <div class="form-group">
-            <label for="forgotEmail" class="form-label">Correo institucional <span class="required-indicator" aria-hidden="true">*</span></label>
+            <label for="forgotEmail" class="form-label">Correo electrónico <span class="required-indicator" aria-hidden="true">*</span></label>
             <div class="input-wrapper">
               <input
                 type="email"
                 id="forgotEmail"
                 name="email"
                 class="form-input"
-                placeholder="usuario@utez.edu.mx"
+                placeholder="nombre@empresa.com"
                 required
                 aria-required="true"
                 autocomplete="email"
@@ -50,7 +50,7 @@
         <!-- Paso 2: Confirmar código y nueva contraseña -->
         <form id="forgotStep2Form" class="auth-form is-hidden" novalidate>
           <div class="form-group">
-            <label for="forgotEmailReadonly" class="form-label">Correo institucional</label>
+            <label for="forgotEmailReadonly" class="form-label">Correo electrónico</label>
             <input
               type="email"
               id="forgotEmailReadonly"
@@ -61,7 +61,10 @@
           </div>
 
           <div class="form-group">
-            <label for="forgotCode" class="form-label">Código de verificación (6 dígitos) <span class="required-indicator" aria-hidden="true">*</span></label>
+            <label for="forgotCode" class="form-label">
+              <span>Código de verificación <span class="required-indicator" aria-hidden="true">*</span></span>
+              <span class="label-hint">(6 dígitos)</span>
+            </label>
             <div class="input-wrapper">
               <input
                 type="text"
@@ -161,10 +164,10 @@
       </div>
     </section>
 
-    <!-- Sección derecha: Panel de recursos institucionales -->
+    <!-- Sección derecha: Panel de recursos empresariales -->
     <aside class="features-panel" aria-label="Garantías del sistema y seguridad">
       <div class="features-header">
-        <span class="features-eyebrow">Sistema Universitario</span>
+        <span class="features-eyebrow">Sistema de Facturación</span>
         <h2 class="features-main-title">Seguridad Cognito</h2>
         <span class="features-badge">CFDI 4.0 · AWS</span>
       </div>
@@ -180,7 +183,7 @@
               </div>
               <div class="feature-body">
                 <h3 class="feature-title">Verificación en dos pasos</h3>
-                <p class="feature-desc">El código temporal de 6 dígitos se envía únicamente a tu correo institucional registrado.</p>
+                <p class="feature-desc">El código temporal de 6 dígitos se envía únicamente a tu correo electrónico registrado.</p>
               </div>
             </div>
           </li>
