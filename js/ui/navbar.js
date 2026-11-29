@@ -4,7 +4,7 @@
  * Aplica permisos según user.role (ADMIN_ACADEMICO, FACTURADOR, AUDITOR).
  */
 
-import { session } from '../auth/session.js';
+import { session, formatRoleLabel } from '../auth/session.js';
 import { viewLoader } from './view-loader.js';
 
 export const PUBLIC_ROUTES = Object.freeze(['login', 'forgot']);
@@ -131,7 +131,7 @@ export class NavbarController {
         this.updateUserBadge();
         if (typeof this.logoutModal.showModal === 'function') {
           this.logoutModal.showModal();
-        } else if (window.confirm('¿Deseas cerrar tu sesión institucional?')) {
+        } else if (window.confirm('¿Deseas cerrar tu sesión?')) {
           session.logout(false);
           this.switchView('login', true);
         }
@@ -173,19 +173,20 @@ export class NavbarController {
     const user = session.getUser();
     const email = (user?.email || '').trim();
     const role = session.getRole();
+    const roleLabel = formatRoleLabel(role);
     const initial = email ? email.charAt(0).toUpperCase() : '';
 
     if (this.userBadge) {
       this.userBadge.textContent = email;
     }
     if (this.userRoleBadge) {
-      this.userRoleBadge.textContent = role;
+      this.userRoleBadge.textContent = roleLabel;
     }
     if (this.modalUserEmail) {
       this.modalUserEmail.textContent = email;
     }
     if (this.modalUserRole) {
-      this.modalUserRole.textContent = role;
+      this.modalUserRole.textContent = roleLabel;
     }
 
     const navbarAvatar =

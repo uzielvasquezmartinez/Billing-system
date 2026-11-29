@@ -22,11 +22,15 @@ export async function getBitacora({ page = 1, limit = 20 } = {}) {
 }
 
 /**
- * Genera un cierre fiscal (exclusivo ADMIN_ACADEMICO)
- * @param {object} [payload={}]
+ * Genera un cierre fiscal mensual (exclusivo ADMIN_ACADEMICO)
+ * @param {object} payload
+ * @param {string} payload.periodo - Periodo en formato YYYY-MM
+ * @param {string} payload.fechaInicio - Primer día del mes (YYYY-MM-01)
+ * @param {string} payload.fechaFin - Último día real del mes (YYYY-MM-DD)
+ * @param {string} [payload.observaciones] - Observaciones opcionales
  * @returns {Promise<object>}
  */
-export async function generarCierreFiscal(payload = {}) {
+export async function generarCierreFiscal(payload) {
   return apiClient('/auditoria/cierres', {
     method: 'POST',
     body: JSON.stringify(payload)

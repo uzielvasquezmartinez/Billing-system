@@ -6,6 +6,23 @@
 
 import { CONFIG } from '../config.js';
 
+const ROLE_LABELS = Object.freeze({
+  ADMIN_ACADEMICO: 'Administrador',
+  FACTURADOR: 'Facturador',
+  AUDITOR: 'Auditor'
+});
+
+/**
+ * Traduce el rol técnico del backend a una etiqueta amigable para mostrar en la interfaz.
+ * No altera el valor interno usado en validaciones RBAC.
+ * @param {string} role
+ * @returns {string}
+ */
+export function formatRoleLabel(role) {
+  const normalized = String(role || '').trim().toUpperCase();
+  return ROLE_LABELS[normalized] || normalized;
+}
+
 function decodeJwtPayload(token) {
   try {
     const parts = token.split('.');

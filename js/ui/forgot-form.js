@@ -245,7 +245,7 @@ export class ForgotPasswordController {
       const successMsg =
         response?.mensaje ||
         response?.message ||
-        'Código de verificación enviado. Revisa tu correo institucional.';
+        'Código de verificación enviado. Revisa tu correo electrónico.';
       this.alertManager.showSuccess(successMsg);
       this.codeInput?.focus();
     } catch (err) {

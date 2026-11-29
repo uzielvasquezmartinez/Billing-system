@@ -45,14 +45,17 @@
 
         <div class="form-grid-2">
           <div class="form-group">
-            <label for="rfcEmisor" class="form-label">RFC del emisor <span class="required-indicator" aria-hidden="true">*</span></label>
+            <label for="rfcEmisor" class="form-label">
+              <span>RFC del emisor <span class="required-indicator" aria-hidden="true">*</span></span>
+              <span class="label-hint">(12 o 13 caracteres)</span>
+            </label>
             <input
               type="text"
               id="rfcEmisor"
               name="rfcEmisor"
               class="form-input font-mono"
               maxlength="13"
-              placeholder="UTE980101ABC"
+              placeholder="EMP900101ABC"
               required
               aria-required="true"
               aria-describedby="rfcEmisorError"
@@ -61,7 +64,10 @@
           </div>
 
           <div class="form-group">
-            <label for="rfcReceptor" class="form-label">RFC del receptor <span class="required-indicator" aria-hidden="true">*</span></label>
+            <label for="rfcReceptor" class="form-label">
+              <span>RFC del receptor <span class="required-indicator" aria-hidden="true">*</span></span>
+              <span class="label-hint">(12 o 13 caracteres)</span>
+            </label>
             <input
               type="text"
               id="rfcReceptor"
@@ -96,7 +102,10 @@
 
         <div class="form-grid-2">
           <div class="form-group">
-            <label for="codigoPostal" class="form-label">Código postal fiscal <span class="required-indicator" aria-hidden="true">*</span></label>
+            <label for="codigoPostal" class="form-label">
+              <span>Código postal fiscal <span class="required-indicator" aria-hidden="true">*</span></span>
+              <span class="label-hint">(5 dígitos)</span>
+            </label>
             <input
               type="text"
               id="codigoPostal"
@@ -105,7 +114,7 @@
               pattern="\d{5}"
               maxlength="5"
               inputmode="numeric"
-              placeholder="62760"
+              placeholder="62550"
               required
               aria-required="true"
               aria-describedby="codigoPostalError"
@@ -120,7 +129,7 @@
               id="emailReceptor"
               name="emailReceptor"
               class="form-input"
-              placeholder="cliente@empresa.mx"
+              placeholder="cliente@empresa.com"
               required
               aria-required="true"
               aria-describedby="emailReceptorError"
@@ -202,7 +211,7 @@
             class="form-input"
             minlength="5"
             maxlength="255"
-            placeholder="Av. Universidad Tecnológica 1, Emiliano Zapata, Mor."
+            placeholder="Av. Reforma 222, Col. Juárez, Ciudad de México"
             required
             aria-required="true"
             aria-describedby="direccionError"
@@ -263,7 +272,7 @@
         <div class="products-table-container">
           <div class="products-table-header" aria-hidden="true">
             <span>Servicio</span>
-            <span>SKU</span>
+            <span>SKU <span class="label-hint">(SRV-001 a SRV-100)</span></span>
             <span>Cantidad</span>
             <span>Precio unitario</span>
             <span>Importe</span>
@@ -356,7 +365,7 @@
         <header class="cfdi-official-header">
           <div class="cfdi-header-left">
             <span class="cfdi-doc-type">Comprobante Fiscal Digital por Internet (CFDI 4.0)</span>
-            <h3 class="cfdi-institution-name">Sistema Universitario de Facturación</h3>
+            <h3 class="cfdi-institution-name">Sistema de Facturación</h3>
             <span class="cfdi-doc-subtitle">
               Serie: <span class="font-mono" id="emittedSerie">—</span> | Moneda: <span class="font-mono" id="emittedMoneda">—</span>
             </span>
